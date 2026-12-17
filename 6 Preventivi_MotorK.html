@@ -172,6 +172,8 @@ input.price-active{border-width:2px}
 .bozza-opts-title{font-weight:700;color:#888;font-size:10px;text-transform:uppercase;letter-spacing:.6px}
 .bozza-mig-hdr td{background:#F1F3F5;color:#222;font-weight:700;font-size:11px;padding:5px 12px}
 .bozza-mig-row td{background:#FAFAFB}
+.bozza-mig-row td:first-child{padding-left:30px!important;position:relative}
+.bozza-mig-row td:first-child::before{content:'\2022';position:absolute;left:16px;top:50%;transform:translateY(-50%);color:#888}
 .mig-hdr td{background:#F1F3F5;color:#222;font-weight:700;font-size:12px;padding:3px 10px}
 .mig-row td{background:#FAFAFB;padding-top:2px;padding-bottom:2px;font-size:12px}
 .mig-row .var-cell input{padding:2px 4px;width:52px}
@@ -3226,6 +3228,12 @@ function renderBozza() {
             sectionCost.push({
               isMig: true,
               oldVal: migOldValue(),
+              oldDesc: (function() {
+                var orow = document.querySelector('tr[data-pid="lsk_mig_old"]');
+                var on = orow ? (parseInt(orow.querySelector('.inp-var-1').value) || 0) : 0;
+                var ou = orow ? (parseFloat(orow.querySelector('.inp-var-2').value) || 0) : 0;
+                return (on > 0 && ou > 0) ? ' (utenze n° ' + on + ', € ' + ou.toLocaleString('it-IT', { maximumFractionDigits: 2 }) + ' / ut)' : '';
+              })(),
               newName: 'LeadSparK Ultra, nuovo canone' + (nrow ? getProductVarSuffix(nPm, nrow) : ''),
               newFinal: migNewFinal(), newCalc: nrow ? getRowCanoneCalc(nrow) : 0,
               ut: getRowUT(row), utCalc: getRowUTCalc(row), canone: getRowCanone(row), canoneCalc: getRowCanoneCalc(row),
@@ -3240,9 +3248,17 @@ function renderBozza() {
           if (flN > 0) sectionCost.push({ name: 'LeadSparK Ultra (licenze gratuite n° ' + flN + ')', isFreeLic: true, gift: flN * p.licPrice, ut: 0, utCalc: 0, canone: 0, canoneCalc: 0, freeMonths: 0 });
           return;
         }
-        var isAgsk = (pid === 'agsk_tier' || pid === 'agsk_agents');
+        var isAgsk = (pid === 'agsk_tier' || pid === 'agsk_agents' || pid === 'agentik');
         if (isAgsk) hasAgentCosti = true;
-        var item = { name: p.name + getProductVarSuffix(p, row) + (isAgsk ? ' *' : ''), ut: getRowUT(row), utCalc: getRowUTCalc(row), canone: getRowCanone(row), canoneCalc: getRowCanoneCalc(row), freeMonths: freeMonths, presentUrl: p.presentUrl || '', isSP: isRowInSPPackage(spPackage, row) };
+        var itemName = p.name + getProductVarSuffix(p, row) + ((isAgsk && pid !== 'agsk_agents') ? ' *' : '');
+        if (pid === 'agsk_agents') {
+          var agM = parseInt(row.querySelector('.inp-var-1').value) || 0, agE = parseInt(row.querySelector('.inp-var-2').value) || 0;
+          var agParts = [];
+          if (agM > 0) agParts.push('n° ' + agM + ' agenti MotorK');
+          if (agE > 0) agParts.push('n° ' + agE + ' agenti esterni');
+          itemName = 'AgentSparK (fee per ' + (agParts.length ? agParts.join(' e ') : 'agente') + ')';
+        }
+        var item = { name: itemName, ut: getRowUT(row), utCalc: getRowUTCalc(row), canone: getRowCanone(row), canoneCalc: getRowCanoneCalc(row), freeMonths: freeMonths, presentUrl: p.presentUrl || '', isSP: isRowInSPPackage(spPackage, row) };
         sectionCost.push(item);
         if (s.key === 'integrazioni') hasIntegrazioni = true;
       }
@@ -3371,7 +3387,7 @@ function renderBozza() {
         listinoUT += item.utCalc; listinoCan += item.canoneCalc;
         var mc = 'class="bozza-mig-row"';
         html += '<tr class="bozza-mig-hdr"><td colspan="3">Migrazione da LeadSparK Essential a LeadSparK Ultra</td></tr>';
-        html += '<tr ' + mc + '><td>Canone attuale LeadSparK Essential</td><td>—</td><td style="color:#666">€ ' + Math.round(item.oldVal).toLocaleString('it-IT') + '</td></tr>';
+        html += '<tr ' + mc + '><td>Canone attuale LeadSparK Essential' + item.oldDesc + '</td><td>—</td><td style="color:#666">€ ' + Math.round(item.oldVal).toLocaleString('it-IT') + '</td></tr>';
         html += '<tr ' + mc + '><td>' + item.newName + '</td><td>—</td><td>' + formatRowPriceCell(item.newFinal, item.newCalc, true, 0) + '</td></tr>';
         html += '<tr ' + mc + ' style="font-weight:600"><td>Una Tantum di migrazione e canone differenza<div style="font-size:10px;color:#777;font-weight:400">nuovo canone meno canone attuale: paghi solo la differenza</div></td><td>' + formatRowPriceCell(item.ut, item.utCalc, false) + '</td><td>€ ' + Math.round(item.canone).toLocaleString('it-IT') + '</td></tr>';
         return;
@@ -3415,11 +3431,11 @@ function renderBozza() {
   html += '</div>';
 
   if (hasAgentCosti) {
-    html += '<div class="bozza-integrazioni-nota">* Il listino AgentSparK comprende la sola piattaforma MotorK. I costi dei canali di terze parti (WhatsApp, SMS, voce e Twilio) non sono inclusi: sono extra, fatturati a parte in base all\'utilizzo e concordati caso per caso.</div>';
+    html += '<div class="bozza-integrazioni-nota">* <strong>Costi di canale.</strong> WhatsApp, SMS e voce sono a carico di MotorK. <strong>Nessun costo aggiuntivo</strong> oltre al tier fee.</div>';
   }
 
   if (hasIntegrazioni) {
-    html += '<div class="bozza-integrazioni-nota">* Il canone delle integrazioni è calcolato per Partita IVA / flusso dati DMS: se il dealer ha più sedi sotto un\'unica Partita IVA, il canone è unico. Se ha più Partite IVA o il DMS invia più flussi distinti, il calcolo è comunque impostato per 1, ma serve un approfondimento specifico.</div>';
+    html += '<div class="bozza-integrazioni-nota">** Il canone delle integrazioni è calcolato per Partita IVA / flusso dati DMS: se il dealer ha più sedi sotto un\'unica Partita IVA, il canone è unico. Se ha più Partite IVA o il DMS invia più flussi distinti, il calcolo è comunque impostato per 1, ma serve un approfondimento specifico.</div>';
   }
 
   // Totali
