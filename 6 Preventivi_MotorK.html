@@ -946,6 +946,11 @@ function renderTable(section, tbodyId) {
       varHtml = '<div class="var-cell"><span class="var-label">Licenze gratuite</span>' +
         '<input type="number" class="inp-var" min="0" step="1" placeholder="0" oninput="onFreeLicInput(this)">' +
         '<span class="var-price">&times;&nbsp;€' + p.licPrice + ' omaggiate</span></div>';
+    } else if (p.migRole === 'new') {
+      varHtml = '<div class="var-cell"><span class="var-label">Utenze</span>' +
+        '<input type="number" class="inp-var" min="1" value="' + p.licenses + '" step="1" oninput="calculateAll()">' +
+        '<span class="var-price">&times;&nbsp;€</span>' +
+        '<input type="number" class="inp-custom-unitprice inp-mig-unit" min="0" step="1" value="' + p.licensesPrice + '" oninput="calculateAll()" title="Prezzo per utenza (precompilato, modificabile)" style="width:60px"></div>';
     } else if (p.licenses) {
       varHtml = '<div class="var-cell"><span class="var-label">Licenze</span>' +
         '<input type="number" class="inp-var" min="1" value="' + p.licenses + '" step="1" oninput="calculateAll()">' +
@@ -1179,6 +1184,10 @@ function getRowCanonePure(row) {
   } else if (p.locations) {
     var n = varInp ? (parseInt(varInp.value) || p.locations) : p.locations;
     base = p.canone + Math.max(0, n - p.locations) * p.locationPrice;
+  } else if (p.migRole === 'new') {
+    var n = varInp ? (parseInt(varInp.value) || p.licenses) : p.licenses;
+    var muIn = row.querySelector('.inp-mig-unit');
+    base = n * ((muIn && muIn.value !== '') ? (parseFloat(muIn.value) || 0) : p.licensesPrice);
   } else if (p.licenses) {
     var n = varInp ? (parseInt(varInp.value) || p.licenses) : p.licenses;
     base = p.canone + Math.max(0, n - p.licenses) * p.licensesPrice;
@@ -2024,7 +2033,7 @@ function loadOfferFromLog(id) {
     }
     var utOv  = row.querySelector('.inp-ut-ov');  if (utOv)  utOv.value  = '';
     ['.inp-ut-base', '.inp-can-base'].forEach(function(sel) { var e = row.querySelector(sel); if (e) { e.value = ''; e.classList.remove('open'); } });
-    var unitPriceInp = row.querySelector('.inp-custom-unitprice'); if (unitPriceInp) unitPriceInp.value = '';
+    var unitPriceInp = row.querySelector('.inp-custom-unitprice'); if (unitPriceInp) unitPriceInp.value = unitPriceInp.classList.contains('inp-mig-unit') ? '100' : '';
     var v1 = row.querySelector('.inp-var-1'); if (v1) v1.value = '';
     var v2 = row.querySelector('.inp-var-2'); if (v2) v2.value = '';
     var p1 = row.querySelector('.inp-custom-unitprice-1'); if (p1) p1.value = (p && p.dualPrice1 != null) ? p.dualPrice1 : '';
@@ -2544,7 +2553,7 @@ async function applyPreset(id) {
     }
     var utOv  = row.querySelector('.inp-ut-ov');  if (utOv)  utOv.value  = '';
     ['.inp-ut-base', '.inp-can-base'].forEach(function(sel) { var e = row.querySelector(sel); if (e) { e.value = ''; e.classList.remove('open'); } });
-    var unitPriceInp = row.querySelector('.inp-custom-unitprice'); if (unitPriceInp) unitPriceInp.value = '';
+    var unitPriceInp = row.querySelector('.inp-custom-unitprice'); if (unitPriceInp) unitPriceInp.value = unitPriceInp.classList.contains('inp-mig-unit') ? '100' : '';
     var v1 = row.querySelector('.inp-var-1'); if (v1) v1.value = '';
     var v2 = row.querySelector('.inp-var-2'); if (v2) v2.value = '';
     var p1 = row.querySelector('.inp-custom-unitprice-1'); if (p1) p1.value = (p && p.dualPrice1 != null) ? p.dualPrice1 : '';
@@ -2637,6 +2646,9 @@ function computePresetRowListinoRaw(r) {
   } else if (p.locations) {
     n = (r.varVal !== '' && r.varVal != null) ? (parseInt(r.varVal) || p.locations) : p.locations;
     canone = p.canone + Math.max(0, n - p.locations) * p.locationPrice;
+  } else if (p.migRole === 'new') {
+    n = (r.varVal !== '' && r.varVal != null) ? (parseInt(r.varVal) || p.licenses) : p.licenses;
+    canone = n * ((r.unitPrice !== '' && r.unitPrice != null) ? (parseFloat(r.unitPrice) || 0) : p.licensesPrice);
   } else if (p.licenses) {
     n = (r.varVal !== '' && r.varVal != null) ? (parseInt(r.varVal) || p.licenses) : p.licenses;
     canone = p.canone + Math.max(0, n - p.licenses) * p.licensesPrice;
@@ -2956,7 +2968,7 @@ function applyParsedOfferToForm(parsed) {
     }
     var utOv  = row.querySelector('.inp-ut-ov');  if (utOv)  utOv.value  = '';
     ['.inp-ut-base', '.inp-can-base'].forEach(function(sel) { var e = row.querySelector(sel); if (e) { e.value = ''; e.classList.remove('open'); } });
-    var unitPriceInp = row.querySelector('.inp-custom-unitprice'); if (unitPriceInp) unitPriceInp.value = '';
+    var unitPriceInp = row.querySelector('.inp-custom-unitprice'); if (unitPriceInp) unitPriceInp.value = unitPriceInp.classList.contains('inp-mig-unit') ? '100' : '';
     var v1 = row.querySelector('.inp-var-1'); if (v1) v1.value = '';
     var v2 = row.querySelector('.inp-var-2'); if (v2) v2.value = '';
     var p1 = row.querySelector('.inp-custom-unitprice-1'); if (p1) p1.value = (p && p.dualPrice1 != null) ? p.dualPrice1 : '';
@@ -3082,7 +3094,15 @@ function getProductVarSuffix(p, row) {
       var fn = getFreeLicCount();
       if (fn > 0) extra += ' + ' + fn + ' gratuite';
     }
-    if (p.licensesPrice) extra += ', € ' + p.licensesPrice.toLocaleString('it-IT') + ' / ut';
+    // Prezzo per utenza effettivo: canone finale (sconti e override inclusi) diviso il numero di utenze
+    var uPrice = p.licensesPrice;
+    if (row) {
+      var nIn = row.querySelector('.inp-var');
+      var nU = nIn ? (parseInt(nIn.value) || p.licenses) : p.licenses;
+      var finalC = (p.id === 'lsk_mig_new') ? migNewFinal() : getRowCanone(row);
+      if (nU > 0 && finalC > 0) uPrice = Math.round(finalC / nU * 100) / 100;
+    }
+    if (uPrice) extra += ', € ' + uPrice.toLocaleString('it-IT', { maximumFractionDigits: 2 }) + ' / ut';
     base = base.replace(/\)$/, extra + ')');
   }
   return base;
@@ -3148,7 +3168,7 @@ function getProductVarSuffixBase(p, row) {
 }
 
 function formatRowPriceCell(finalVal, calcVal, isCanone, freeMonths) {
-  if (!isCanone && finalVal <= 0) return '—';
+  if (!isCanone && finalVal <= 0 && !(calcVal > 0)) return '—'; // UT azzerata con sconto: resta visibile sbarrata con -100%
   var finalStr = '€ ' + finalVal.toLocaleString('it-IT', { maximumFractionDigits: 0 });
   var freeStr = (isCanone && freeMonths > 0) ? ' <span class="bozza-price-free">(free per ' + freeMonths + (freeMonths === 1 ? ' mese' : ' mesi') + ')</span>' : '';
   // Sconto sulla riga: il valore finale (override incluso) è più basso del calcolato/listino
