@@ -3024,6 +3024,7 @@ var VAR_DISPLAY_MAP = {
   aiv_custom:  { label:'posti video attivi in contemporanea', singular:'posto video attivo', nFormat:true },
   wsk_conf:    { label:'configuratori casa madre', singular:'configuratore casa madre', nFormat:true },
   lsk_rev:     { label:'utenze', singular:'utenza', nFormat:true },
+  lsk_mig_new: { label:'utenze', singular:'utenza', nFormat:true },
   lsk_wa:      { label:'utenze', singular:'utenza', nFormat:true },
   lsk_conf:    { label:'configuratori', singular:'configuratore', nFormat:true },
   agsk_agents: { label1:'Agenti MotorK', label2:'Agenti esterni' },
@@ -3062,7 +3063,32 @@ function legacySec(section, pid) {
   return section;
 }
 
+// Licenze LeadSparK Ultra omaggiate (riga indipendente): solo se la riga è flaggata e compilata
+function getFreeLicCount() {
+  var fr = document.querySelector('tr[data-pid="lsk_rev_free"]');
+  if (!fr) return 0;
+  var cb = fr.querySelector('.cb-cost');
+  if (!cb || !cb.checked) return 0;
+  var inp = fr.querySelector('.inp-var');
+  return inp ? (parseInt(inp.value) || 0) : 0;
+}
+
 function getProductVarSuffix(p, row) {
+  var base = getProductVarSuffixBase(p, row);
+  var isUt = (p.id === 'lsk_rev' || p.id === 'lsk_mig_new');
+  if (base && (isUt || p.id === 'lsk_wa')) {
+    var extra = '';
+    if (isUt) {
+      var fn = getFreeLicCount();
+      if (fn > 0) extra += ' + ' + fn + ' gratuite';
+    }
+    if (p.licensesPrice) extra += ', € ' + p.licensesPrice.toLocaleString('it-IT') + ' / ut';
+    base = base.replace(/\)$/, extra + ')');
+  }
+  return base;
+}
+
+function getProductVarSuffixBase(p, row) {
   if (p.hasFreeText) {
     var descInp = row ? row.querySelector('.inp-free-desc') : null;
     var desc = descInp ? descInp.value.trim() : '';
